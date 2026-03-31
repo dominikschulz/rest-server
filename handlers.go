@@ -38,11 +38,13 @@ type Server struct {
 	NoVerifyUpload       bool
 	GroupAccessibleRepos bool
 	ProxyHeaders         bool
+	QuotaFile            string
 
-	htpasswdFile *HtpasswdFile
-	quotaManager *quota.Manager
-	diskReserve  *quota.DiskReserve
-	fsyncWarning sync.Once
+	htpasswdFile      *HtpasswdFile
+	quotaManager      *quota.Manager
+	multiQuotaManager *quota.MultiManager
+	diskReserve       *quota.DiskReserve
+	fsyncWarning      sync.Once
 }
 
 // MaxFolderDepth is the maxDepth param passed to splitURLPath.
@@ -95,14 +97,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// Pass the request to the repo.Handler
 	opt := repo.Options{
-		AppendOnly:      s.AppendOnly,
-		Debug:           s.Debug,
-		QuotaManager:    s.quotaManager, // may be nil
-		DiskReserve:     s.diskReserve,  // may be nil
-		PanicOnError:    s.PanicOnError,
-		NoVerifyUpload:  s.NoVerifyUpload,
-		FsyncWarning:    &s.fsyncWarning,
-		GroupAccessible: s.GroupAccessibleRepos,
+		AppendOnly:        s.AppendOnly,
+		Debug:             s.Debug,
+		QuotaManager:      s.quotaManager,      // may be nil
+		MultiQuotaManager: s.multiQuotaManager, // may be nil
+		DiskReserve:       s.diskReserve,       // may be nil
+		PanicOnError:      s.PanicOnError,
+		NoVerifyUpload:    s.NoVerifyUpload,
+		FsyncWarning:      &s.fsyncWarning,
+		GroupAccessible:   s.GroupAccessibleRepos,
+		Username:          username,
+		RepoPath:          strings.Join(folderPath, "/"),
 	}
 	if s.Prometheus {
 		opt.BlobMetricFunc = makeBlobMetricFunc(username, folderPath)
